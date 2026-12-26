@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cabine Bentur</title>
+<meta name="theme-color" content="#17131f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cabine">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main id="app">
+  <section id="start" class="screen">
+    <button id="openSetup" class="corner" aria-label="Configurações">⚙</button>
+    <img id="startLogo" alt="" hidden>
+    <h1 id="startTitle"></h1>
+    <p id="startSub"></p>
+    <button id="go" class="big">Tirar foto</button>
+  </section>
+
+  <section id="capture" class="screen" hidden>
+    <div id="stage"><video id="video" autoplay playsinline muted></video><div id="count" aria-live="assertive"></div><div id="flash"></div></div>
+    <p id="shotInfo"></p>
+    <button id="cancel" class="ghost">Cancelar</button>
+  </section>
+
+  <section id="review" class="screen" hidden>
+    <img id="result" alt="Sua foto pronta">
+    <div class="actions">
+      <div id="copiesRow" class="stepper"><button id="less" aria-label="Menos cópias">−</button><output id="copies">1</output><button id="more" aria-label="Mais cópias">+</button></div>
+      <button id="print" class="big">Imprimir</button>
+      <button id="share">Enviar</button>
+      <button id="again">Refazer</button>
+      <button id="done" class="ghost">Concluir</button>
+    </div>
+  </section>
+
+  <section id="setup" class="screen scroll" hidden>
+    <header><h2>Configurar evento</h2><button id="closeSetup">Salvar e abrir</button></header>
+    <form id="form" autocomplete="off">
+      <label>Nome do evento<input name="title" maxlength="40"></label>
+      <label>Frase ou data<input name="sub" maxlength="60"></label>
+      <label>Modelo da foto<select name="layout">
+        <option value="one">1 foto, 10×15 em pé</option>
+        <option value="wide">1 foto, 10×15 deitada</option>
+        <option value="four">4 fotos, 10×15 em pé</option>
+        <option value="strip">3 fotos, 2 tiras de 5×15</option></select></label>
+      <label>Contagem regressiva<select name="seconds"><option>3</option><option>5</option><option>10</option></select></label>
+      <label>Câmera<select name="camera"><option value="user">Frontal</option><option value="environment">Traseira</option></select></label>
+      <label>Máximo de cópias por foto<input name="maxCopies" type="number" min="1" max="10"></label>
+      <label>Cor do evento<input name="color" type="color"></label>
+      <label>Senha do operador (opcional)<input name="pin" inputmode="numeric" maxlength="8"></label>
+      <label class="check"><input name="canPrint" type="checkbox"> Mostrar botão Imprimir</label>
+      <label class="check"><input name="canShare" type="checkbox"> Mostrar botão Enviar</label>
+      <div class="file"><label>Moldura (PNG transparente)<input id="frameFile" type="file" accept="image/png"></label><button type="button" id="clearFrame">Remover moldura</button></div>
+      <p class="hint" id="frameHint"></p>
+      <div class="file"><label>Logo da tela inicial<input id="logoFile" type="file" accept="image/*"></label><button type="button" id="clearLogo">Remover logo</button></div>
+    </form>
+    <h3>Prévia do modelo</h3>
+    <img id="preview" alt="Prévia da foto com a moldura">
+    <button id="testPrint" type="button">Imprimir teste</button>
+    <h3>Fotos neste aparelho: <span id="total">0</span></h3>
+    <p class="hint">Impressões pedidas: <span id="printed">0</span></p>
+    <div class="row"><button id="exportAll" type="button">Baixar todas</button><button id="wipe" type="button" class="danger">Apagar todas</button></div>
+    <div id="gallery"></div>
+  </section>
+
+  <section id="problem" class="screen" hidden><h2 id="problemTitle"></h2><p id="problemText"></p><button id="retry" class="big">Tentar de novo</button><button id="home" class="ghost">Voltar ao início</button></section>
+</main>
+<dialog id="dlg"><form method="dialog"><p id="dlgText"></p><input id="dlgInput" type="password" inputmode="numeric" aria-label="Senha" hidden><div class="row"><button value="no" formnovalidate>Cancelar</button><button value="yes" id="dlgYes">Confirmar</button></div></form></dialog>
+<div id="toast" role="status"></div>
+<div id="sheet" aria-hidden="true"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

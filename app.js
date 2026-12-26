@@ -1,0 +1,113 @@
+import { LAYOUTS, slotsFor, compose, readable } from './layout.js';
+import * as db from './store.js';
+
+const $=id=>document.getElementById(id), wait=ms=>new Promise(r=>setTimeout(r,ms));
+const DEFAULTS={title:'Sua festa',sub:'Toque para começar',layout:'one',seconds:3,camera:'user',maxCopies:2,color:'#ff6a3d',pin:'',canPrint:true,canShare:true};
+let cfg={...DEFAULTS}, frame=null, logoUrl='', stream=null, run=0, current=null, copies=1, printed=0, idle, lock, resultUrl='', previewUrl='', thumbs=[], busy=false, startOver=false;
+
+function show(id){ document.querySelectorAll('.screen').forEach(s=>s.hidden=s.id!==id); clearTimeout(idle);
+  if(id==='review'||id==='problem') idle=setTimeout(finish,60000); }
+let tt; function toast(m){ $('toast').textContent=m; $('toast').classList.add('on'); clearTimeout(tt); tt=setTimeout(()=>$('toast').classList.remove('on'),3500); }
+function ask(msg,{pin=false}={}){ return new Promise(ok=>{ const d=$('dlg'); $('dlgText').textContent=msg; $('dlgInput').hidden=!pin; $('dlgInput').value=''; d.returnValue='no';
+  d.onclose=()=>ok(d.returnValue==='yes'?(pin?$('dlgInput').value:true):null); d.showModal(); if(pin) $('dlgInput').focus(); }); }
+const loadImg=blob=>new Promise((ok,no)=>{ const u=URL.createObjectURL(blob), i=new Image(); i.onload=()=>{ok(i);URL.revokeObjectURL(u);}; i.onerror=()=>{no(new Error('Imagem inválida'));URL.revokeObjectURL(u);}; i.src=u; });
+const jpg=c=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('Sem memória para montar a foto')),'image/jpeg',.94));
+
+function paintStart(){ document.documentElement.style.setProperty('--accent',cfg.color); document.documentElement.style.setProperty('--on',readable(cfg.color));
+  $('startTitle').textContent=cfg.title; $('startSub').textContent=cfg.sub; $('startLogo').hidden=!logoUrl; if(logoUrl) $('startLogo').src=logoUrl; }
+
+// ---------- câmera ----------
+function stopCam(){ stream?.getTracks().forEach(t=>t.stop()); stream=null; $('video').srcObject=null; }
+async function startCam(){
+  if(stream?.getVideoTracks()[0]?.readyState==='live') return;
+  if(!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(),{name:'NoApi'});
+  stopCam();
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:cfg.camera,width:{ideal:1920},height:{ideal:1440}}});
+  const v=$('video'); v.srcObject=stream; v.classList.toggle('mirror',cfg.camera==='user'); await v.play();
+  for(let i=0;i<50&&!v.videoWidth;i++) await wait(100);
+  if(!v.videoWidth) throw new Error('A câmera não enviou imagem');
+}
+function camProblem(e){ stopCam();
+  const m={NotAllowedError:'Libere a câmera para este site nos ajustes do aparelho.',NotFoundError:'Nenhuma câmera foi encontrada.',NotReadableError:'Outro aplicativo está usando a câmera. Feche-o e tente de novo.',NoApi:'Abra o app por um endereço https:// para usar a câmera.'};
+  $('problemTitle').textContent='A câmera não abriu'; $('problemText').textContent=m[e.name]||e.message||'Tente de novo.'; show('problem'); }
+function sizeStage(){ const [, ,w,h]=slotsFor(cfg.layout,!!frame)[0], mw=innerWidth-40, mh=innerHeight-190, s=Math.min(mw/w,mh/h); $('stage').style.width=w*s+'px'; $('stage').style.height=h*s+'px'; }
+function grab(){ const v=$('video'), c=document.createElement('canvas'); c.width=v.videoWidth; c.height=v.videoHeight; c.getContext('2d').drawImage(v,0,0); return c; }
+
+// ---------- sessão ----------
+async function session(){
+  const me=++run, n=LAYOUTS[cfg.layout].shots, shots=[]; $('count').textContent=''; $('shotInfo').textContent='Abrindo a câmera…'; sizeStage(); show('capture'); keepAwake();
+  try{ await startCam(); }catch(e){ if(me===run) camProblem(e); return; }
+  if(me!==run) return;
+  for(let i=0;i<n;i++){
+    $('shotInfo').textContent=n>1?`Foto ${i+1} de ${n}`:'Olhe para a câmera';
+    for(let s=+cfg.seconds;s>0;s--){ $('count').textContent=s; await wait(1000); if(me!==run) return; }
+    $('count').textContent='';
+    if(stream?.getVideoTracks()[0]?.readyState!=='live') return camProblem(new Error('A câmera foi interrompida. Tente de novo.'));
+    shots.push(grab()); $('flash').classList.remove('on'); void $('flash').offsetWidth; $('flash').classList.add('on');
+    await wait(n>1?900:350); if(me!==run) return;
+  }
+  $('shotInfo').textContent='Montando sua foto…';
+  try{
+    const blob=await jpg(compose(shots,cfg,frame)); let id=null;
+    try{ id=await db.addPhoto(blob); }catch{ toast('A foto não ficou salva no aparelho. Envie ou imprima antes de sair.'); }
+    if(me!==run) return; openReview({blob,id},false);
+  }catch(e){ if(me!==run) return; $('problemTitle').textContent='A foto não ficou pronta'; $('problemText').textContent=e.message; show('problem'); }
+}
+function openReview(p,fromGallery){ current=p; startOver=fromGallery; copies=1; $('copies').textContent=1; URL.revokeObjectURL(resultUrl); $('result').src=resultUrl=URL.createObjectURL(p.blob);
+  $('print').hidden=!cfg.canPrint; $('copiesRow').hidden=!cfg.canPrint||cfg.maxCopies<2; $('share').hidden=!cfg.canShare; $('again').hidden=fromGallery; show('review'); }
+function finish(){ if(startOver){ startOver=false; return openSetup(true); } run++; stopCam(); current=null; show('start'); }
+
+// ---------- impressão e envio ----------
+async function printBlob(blob,n){
+  if(busy) return; busy=true;
+  try{
+    const img=await loadImg(blob), wide=img.naturalWidth>img.naturalHeight, url=URL.createObjectURL(blob), sheet=$('sheet'); sheet.replaceChildren();
+    let st=$('pageSize'); if(!st){ st=document.createElement('style'); st.id='pageSize'; document.head.append(st); }
+    st.textContent=`@page{size:${wide?'6in 4in':'4in 6in'};margin:0}`;
+    await Promise.all(Array.from({length:n},()=>{ const i=new Image(); i.src=url; sheet.append(i); return i.decode(); }));
+    window.print(); printed+=n; db.set('printed',printed).catch(()=>{}); setTimeout(()=>URL.revokeObjectURL(url),120000);
+  }catch{ toast('Não consegui abrir a impressão. Use Enviar e escolha Imprimir.'); }
+  finally{ busy=false; }
+}
+const fileOf=(p,i='')=>new File([p.blob],`foto-${p.id||Date.now()}${i}.jpg`,{type:'image/jpeg'});
+function download(f){ const a=document.createElement('a'), u=URL.createObjectURL(f); a.href=u; a.download=f.name; a.click(); setTimeout(()=>URL.revokeObjectURL(u),60000); }
+async function share(files){ if(navigator.canShare?.({files})){ try{ await navigator.share({files}); }catch(e){ if(e.name!=='AbortError') files.forEach(download); } } else files.forEach(download); }
+
+// ---------- operador ----------
+async function openSetup(skip){
+  if(!skip&&cfg.pin){ const p=await ask('Digite a senha do operador',{pin:true}); if(p===null) return; if(p!==cfg.pin) return toast('Senha incorreta'); }
+  run++; stopCam(); const f=$('form'); for(const k in DEFAULTS){ const el=f.elements[k]; if(el.type==='checkbox') el.checked=cfg[k]; else el.value=cfg[k]; }
+  show('setup'); await refresh(); }
+async function saveForm(){ const f=$('form').elements, next={...cfg}; for(const k in DEFAULTS) next[k]=f[k].type==='checkbox'?f[k].checked:f[k].value.trim();
+  next.seconds=+next.seconds; next.maxCopies=Math.min(10,Math.max(1,parseInt(next.maxCopies)||1)); cfg=next; paintStart();
+  try{ await db.set('cfg',cfg); }catch{ toast('Não consegui salvar a configuração neste aparelho'); } await preview(); }
+let testBlob; async function preview(){ testBlob=await jpg(compose([],cfg,frame)); URL.revokeObjectURL(previewUrl); $('preview').src=previewUrl=URL.createObjectURL(testBlob);
+  $('frameHint').textContent=`Tamanho ideal: ${LAYOUTS[cfg.layout].w}×${LAYOUTS[cfg.layout].h} px${cfg.layout==='strip'?' (ou 600×1800 para uma tira)':''}.`; }
+async function refresh(){ await preview(); $('printed').textContent=printed; thumbs.forEach(u=>URL.revokeObjectURL(u)); thumbs=[]; $('gallery').replaceChildren();
+  try{ const ids=await db.photoIds(); $('total').textContent=ids.length;
+    for(const id of ids.reverse().slice(0,30)){ const p=await db.getPhoto(id); if(!p) continue; const b=document.createElement('button'), i=new Image(), u=URL.createObjectURL(p.blob); thumbs.push(u); i.src=u; i.alt='Abrir foto '+id; b.append(i); b.onclick=()=>openReview(p,true); $('gallery').append(b); }
+  }catch{ toast('Não consegui ler as fotos salvas'); } }
+async function pickImage(input,key){ const file=input.files[0]; input.value=''; if(!file) return; try{ const img=await loadImg(file); await db.saveImage(key,file); return {file,img}; }catch{ toast('Não consegui usar essa imagem'); } }
+
+async function keepAwake(){ try{ if('wakeLock' in navigator&&(!lock||lock.released)) lock=await navigator.wakeLock.request('screen'); }catch{} }
+
+$('go').onclick=session; $('cancel').onclick=()=>{ startOver=false; finish(); }; $('done').onclick=finish; $('again').onclick=session; $('retry').onclick=session; $('home').onclick=()=>{ startOver=false; finish(); };
+$('less').onclick=()=>$('copies').textContent=copies=Math.max(1,copies-1); $('more').onclick=()=>$('copies').textContent=copies=Math.min(cfg.maxCopies,copies+1);
+$('print').onclick=()=>printBlob(current.blob,copies); $('share').onclick=()=>share([fileOf(current)]); $('testPrint').onclick=()=>printBlob(testBlob,1);
+$('openSetup').onclick=()=>openSetup(false); $('closeSetup').onclick=async()=>{ await saveForm(); show('start'); keepAwake(); };
+$('form').onsubmit=e=>e.preventDefault(); $('form').onchange=e=>{ if(e.target.name) saveForm(); };
+$('frameFile').onchange=async e=>{ const r=await pickImage(e.target,'frame'); if(r){ frame=r.img; preview(); } };
+$('logoFile').onchange=async e=>{ const r=await pickImage(e.target,'logo'); if(r){ URL.revokeObjectURL(logoUrl); logoUrl=URL.createObjectURL(r.file); paintStart(); toast('Logo salva'); } };
+$('clearFrame').onclick=async()=>{ await db.saveImage('frame',null); frame=null; preview(); };
+$('clearLogo').onclick=async()=>{ await db.saveImage('logo',null); logoUrl=''; paintStart(); toast('Logo removida'); };
+$('exportAll').onclick=async()=>{ const ids=await db.photoIds(); if(!ids.length) return toast('Ainda não há fotos'); toast(`Baixando ${ids.length} fotos…`); for(const id of ids){ const p=await db.getPhoto(id); if(p) download(fileOf(p)); await wait(400); } };
+$('wipe').onclick=async()=>{ const n=await db.countPhotos(); if(!n) return toast('Ainda não há fotos'); if(await ask(`Apagar ${n} foto(s) deste aparelho? Não dá para desfazer. Baixe todas antes.`)){ await db.wipePhotos(); printed=0; await db.set('printed',0); refresh(); } };
+document.addEventListener('pointerdown',()=>{ if(!$('review').hidden){ clearTimeout(idle); idle=setTimeout(finish,60000); } });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(!$('capture').hidden){ startOver=false; finish(); } } else keepAwake(); });
+addEventListener('resize',sizeStage);
+
+(async()=>{
+  try{ cfg={...DEFAULTS,...await db.get('cfg')}; printed=await db.get('printed')||0; const f=await db.loadImage('frame'); if(f) frame=await loadImg(f); const l=await db.loadImage('logo'); if(l) logoUrl=URL.createObjectURL(l); }catch{ toast('O armazenamento deste navegador está bloqueado'); }
+  paintStart(); show('start'); navigator.storage?.persist?.().catch(()=>{});
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
