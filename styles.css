@@ -29,12 +29,12 @@ button:disabled{opacity:.45}
 .scroll{display:block;overflow:auto;text-align:left;-webkit-overflow-scrolling:touch}
 .scroll>*{max-width:760px;margin-inline:auto}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px}header button{background:var(--accent);color:var(--on)}
-form,.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:14px}
+.fields{margin-block:14px}form,.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:14px}
 label{display:grid;gap:6px;font-weight:600;align-self:start}
 input,select{font:inherit;min-height:50px;width:100%;border:1px solid #4b4060;border-radius:12px;background:var(--panel);color:var(--text);padding:8px 12px;-webkit-user-select:text;user-select:text}
 input[type=file]{font-size:15px}
 .check{display:flex;align-items:center;gap:12px}.check input{width:26px;min-height:26px;accent-color:var(--accent)}
-.file{display:grid;gap:8px;align-content:start}.hint{color:var(--soft);margin:0}
+.file{display:grid;gap:8px;align-content:start}.hint{color:var(--soft);margin-block:0}
 .row{display:flex;gap:12px;flex-wrap:wrap;margin:14px auto}
 #preview{display:block;max-height:380px;max-width:100%;margin:12px auto}
 #gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;padding-bottom:40px}
