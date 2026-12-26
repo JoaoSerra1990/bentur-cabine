@@ -101,6 +101,7 @@ async function openSetup(skip){
   show('setup'); await refresh(); }
 async function saveForm(){ const f=$('form').elements, next={...cfg}; for(const k in DEFAULTS) next[k]=f[k].type==='checkbox'?f[k].checked:f[k].value.trim();
   const secs=v=>Math.min(30,Math.max(1,parseInt(v)||3)); next.seconds=secs(next.seconds); next.gap=secs(next.gap);
+  if(/^https:\/\/script\.google\.com\//.test(next.gallery)){ next.sendUrl=f.sendUrl.value=next.gallery; next.gallery=f.gallery.value=''; toast('Esse é o endereço do script. Já coloquei no campo certo.'); }
   if(next.gallery&&!gal.isLink(next.gallery)){ toast('O link da galeria precisa começar com https://'); next.gallery=''; }
   if(next.gallery!==cfg.gallery) next.ev=null;
   if(next.title!==cfg.title&&cfg.gallery&&next.gallery===cfg.gallery){ next.gallery=''; next.ev=null; f.gallery.value=''; toast('Nome do evento mudou: desliguei a galeria do evento anterior'); }

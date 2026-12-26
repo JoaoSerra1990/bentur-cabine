@@ -66,16 +66,20 @@
     </form>
     <h3>Prévia do modelo</h3>
     <img id="preview" alt="Prévia da foto com a moldura">
-    <button id="testPrint" type="button">Imprimir teste</button>
+    <div class="row"><button id="testPrint" type="button">Imprimir teste</button></div>
+    <h3>Ligação com o Google Drive</h3>
+    <p class="hint">Só precisa preencher uma vez neste aparelho.</p>
+    <div class="fields">
+      <label>1. Endereço do script do Google<input form="form" name="sendUrl" type="url" placeholder="https://script.google.com/…/exec"></label>
+      <label>2. Chave do script<input form="form" name="sendKey" type="password" autocomplete="off" placeholder="Começa com bentur-"></label>
+    </div>
     <h3>Galeria e QR code do evento</h3>
     <p class="hint" id="galleryState"></p>
     <div id="qrPreview"></div>
     <div class="row"><button id="makeGallery" type="button" class="accent">Criar galeria no Drive</button><button id="saveQr" type="button">Baixar QR code</button><button id="printQr" type="button">Imprimir QR code</button><button id="shareLink" type="button">Enviar link</button></div>
     <div class="fields">
-      <label>Link da galeria<input form="form" name="gallery" type="url" placeholder="https://"></label>
+      <label>Link da galeria (o app preenche sozinho)<input form="form" name="gallery" type="url" placeholder="Deixe vazio"></label>
       <label class="check"><input form="form" name="showQr" type="checkbox"> Mostrar QR code na tela inicial</label>
-      <label>Endereço do script do Google<input form="form" name="sendUrl" type="url" placeholder="https://script.google.com/…/exec"></label>
-      <label>Chave do script<input form="form" name="sendKey" type="password" autocomplete="off"></label>
     </div>
     <h3>Fotos neste aparelho: <span id="total">0</span></h3>
     <p class="hint">Impressões pedidas: <span id="printed">0</span></p>

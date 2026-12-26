@@ -69,7 +69,7 @@ with sync_playwright() as p:
     def setup(): g.click('#openSetup'); g.fill('#dlgInput','4321'); g.click('#dlgYes'); g.wait_for_selector('#setup:not([hidden])'); g.wait_for_timeout(300)
     def put(n,v): g.fill(f'[name={n}]',v); g.locator(f'[name={n}]').blur(); g.wait_for_timeout(250)
     fotos=lambda:[d for d in sent if d['acao']=='foto']
-    setup(); assert g.locator('#printQr').is_hidden(); put('sendUrl','https://script.google.com/macros/s/ABC-1/exec'); put('sendKey','errada'); g.click('#makeGallery'); g.wait_for_timeout(400); assert g.input_value('[name=gallery]')==''
+    setup(); assert g.locator('#printQr').is_hidden(); put('gallery','https://script.google.com/macros/s/ABC-1/exec'); assert g.input_value('[name=gallery]')=='' and g.input_value('[name=sendUrl]').endswith('ABC-1/exec'); put('sendKey','errada'); g.click('#makeGallery'); g.wait_for_timeout(400); assert g.input_value('[name=gallery]')==''
     put('sendKey','chave-de-teste'); g.click('#makeGallery'); g.wait_for_function("document.querySelector('[name=gallery]').value.includes('EV1')"); g.wait_for_timeout(300); assert sent[-1]['nome'].startswith('Formatura da Ação '); g.locator('#printQr').scroll_into_view_if_needed(); shot('gallery')
     g.click('#printQr'); g.wait_for_timeout(500); card=g.evaluate("async()=>{const b=await(await fetch(document.querySelector('#sheet img').src)).arrayBuffer();let s='';new Uint8Array(b).forEach(v=>s+=String.fromCharCode(v));return btoa(s)}")
     im=cv2.imdecode(np.frombuffer(base64.b64decode(card),np.uint8),1); assert cv2.QRCodeDetector().detectAndDecode(im)[0]=='https://drive.google.com/drive/folders/EV1'
