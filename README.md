@@ -19,9 +19,9 @@ A cada publicação, mude `VERSION` em `sw.js`; sem isso o aparelho continua com
 
 ## Ligar a galeria no Google Drive (uma vez só, de preferência no computador)
 1. Abra script.google.com, crie um projeto e cole o conteúdo de `google/Codigo.gs`.
-2. Troque a `CHAVE` por uma senha longa. Nunca coloque a chave verdadeira neste repositório.
+2. Execute `mostrarLigacao` e autorize. A chave aparece no registro de execução. Nunca coloque a chave neste repositório.
 3. Implantar → Nova implantação → App da Web. Executar como: **Eu**. Quem tem acesso: **Qualquer pessoa**.
-4. Copie o endereço que termina em `/exec`. No app, cole o endereço e a chave.
+4. No app e no notebook, cole o endereço que termina em `/exec` e a chave.
 5. Em cada evento, toque em **Criar galeria no Drive**.
 
 As fotos sobem com o app aberto. Quem tem o link ou o QR code vê todas as fotos do evento.
