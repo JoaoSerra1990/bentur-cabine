@@ -14,14 +14,14 @@ with sync_playwright() as p:
     shot=lambda n: out and g.screenshot(path=str(out/f'{n}.png'))
     g.goto(url); g.wait_for_selector('#go'); g.click('#openSetup')
     g.fill('[name=title]','Formatura da Ação'); g.fill('[name=sub]','26 de dezembro de 2026'); g.fill('[name=pin]','4321'); g.locator('[name=pin]').blur(); g.wait_for_timeout(400); shot('setup')
-    size={'full':(1200,1800),'polaroid':(1800,1200),'strip3':(1200,1800),'strip4':(1200,1800),'story':(1080,1920)}
+    size={'full':(1200,1800),'polaroid':(1800,1200),'strip3':(1200,1800),'strip4':(1200,1800)}
     for i,(k,wh) in enumerate(size.items()):
         if i: g.click('#openSetup'); g.fill('#dlgInput','4321'); g.click('#dlgYes'); g.wait_for_selector('#setup:not([hidden])')
         g.select_option('[name=layout]',k); g.click('#closeSetup'); g.wait_for_selector('#start:not([hidden])')
         if not i: shot('start')
         g.click('#go'); g.wait_for_timeout(1500)
         if not i: shot('capture')
-        g.wait_for_selector('#review:not([hidden])',timeout=40000); g.wait_for_timeout(300); shot('review-'+k); assert g.locator('#print').is_visible()==(k!='story')
+        g.wait_for_selector('#review:not([hidden])',timeout=40000); g.wait_for_timeout(300); shot('review-'+k)
         assert g.evaluate("[result.naturalWidth,result.naturalHeight]")==list(wh),k
         if not i:
             g.click('#more'); g.click('#print'); g.wait_for_function('window.prints===1'); assert g.locator('#sheet img').count()==2
@@ -33,7 +33,7 @@ with sync_playwright() as p:
     # moldura transparente
     g.click('#openSetup'); g.fill('#dlgInput','4321'); g.click('#dlgYes'); g.wait_for_selector('#setup:not([hidden])'); g.select_option('[name=layout]','full')
     m=Image.new('RGBA',(1200,1800),(0,0,0,0)); m.paste((0,120,80,255),(0,1500,1200,1800)); f=io.BytesIO(); m.save(f,'PNG')
-    g.set_input_files('#frameFile',{'name':'m.png','mimeType':'image/png','buffer':f.getvalue()}); g.wait_for_timeout(500); assert g.inner_text('#total')=='5'
+    g.set_input_files('#frameFile',{'name':'m.png','mimeType':'image/png','buffer':f.getvalue()}); g.wait_for_timeout(500); assert g.inner_text('#total')=='4'
     # editor: arrastar, redimensionar, duplicar, numerar, desfazer, repetir metade
     g.select_option('[name=layout]','polaroid'); g.wait_for_timeout(300); g.click('#openEditor'); g.wait_for_selector('.box.sel'); shot('editor')
     val=lambda k:int(g.input_value('#ed_'+k)); bb=g.locator('.box').first.bounding_box(); x0,y0,w0=val('x'),val('y'),val('w')
@@ -58,6 +58,29 @@ with sync_playwright() as p:
     px=g.evaluate("()=>{const c=document.createElement('canvas');c.width=1200;c.height=1800;const x=c.getContext('2d');x.drawImage(result,0,0);return [...x.getImageData(600,1650,1,1).data]}"); assert abs(px[1]-120)<6,px
     # cancelar no meio
     g.click('#again'); g.wait_for_timeout(1200); g.click('#cancel'); g.wait_for_timeout(4500); assert g.locator('#start').is_visible()
+    # galeria no Drive (script do Google simulado): cria, envia, refaz sem publicar, fila sem internet
+    import json,re,base64,cv2,numpy as np
+    sent=[]; net=[True]
+    def google(r):
+        if not net[0]: return r.abort()
+        d=json.loads(r.request.post_data); sent.append(d); ok=d['chave']=='chave-de-teste'
+        r.fulfill(status=200,headers={'access-control-allow-origin':'*'},content_type='application/json',body=json.dumps({'ok':ok,'erro':'' if ok else 'Chave incorreta','id':'EV1','url':'https://drive.google.com/drive/folders/EV1'}))
+    c.route(re.compile('https://script.google.com/.*'),google)
+    def setup(): g.click('#openSetup'); g.fill('#dlgInput','4321'); g.click('#dlgYes'); g.wait_for_selector('#setup:not([hidden])'); g.wait_for_timeout(300)
+    def put(n,v): g.fill(f'[name={n}]',v); g.locator(f'[name={n}]').blur(); g.wait_for_timeout(250)
+    fotos=lambda:[d for d in sent if d['acao']=='foto']
+    setup(); assert g.locator('#printQr').is_hidden(); put('sendUrl','https://script.google.com/macros/s/ABC-1/exec'); put('sendKey','errada'); g.click('#makeGallery'); g.wait_for_timeout(400); assert g.input_value('[name=gallery]')==''
+    put('sendKey','chave-de-teste'); g.click('#makeGallery'); g.wait_for_function("document.querySelector('[name=gallery]').value.includes('EV1')"); g.wait_for_timeout(300); assert sent[-1]['nome'].startswith('Formatura da Ação '); g.locator('#printQr').scroll_into_view_if_needed(); shot('gallery')
+    g.click('#printQr'); g.wait_for_timeout(500); card=g.evaluate("async()=>{const b=await(await fetch(document.querySelector('#sheet img').src)).arrayBuffer();let s='';new Uint8Array(b).forEach(v=>s+=String.fromCharCode(v));return btoa(s)}")
+    im=cv2.imdecode(np.frombuffer(base64.b64decode(card),np.uint8),1); assert cv2.QRCodeDetector().detectAndDecode(im)[0]=='https://drive.google.com/drive/folders/EV1'
+    if out: cv2.imwrite(str(out/'card.png'),im)
+    g.click('#closeSetup'); g.wait_for_timeout(200); shot('start-qr'); assert g.locator('#startQr').is_visible()
+    def foto(): g.click('#go'); g.wait_for_selector('#review:not([hidden])',timeout=20000); g.wait_for_timeout(300)
+    foto(); assert not fotos(); g.click('#again'); g.wait_for_selector('#review:not([hidden])',timeout=20000); g.wait_for_timeout(300); g.click('#done'); g.wait_for_timeout(800); assert len(fotos())==1,len(fotos())
+    assert Image.open(io.BytesIO(base64.b64decode(fotos()[0]['dados']))).size==(1200,1800) and fotos()[0]['evento']=='EV1'
+    net[0]=False; foto(); g.click('#done'); g.wait_for_timeout(500); assert len(fotos())==1; g.reload(); g.wait_for_timeout(600); setup(); assert '1 foto(s) esperando' in g.inner_text('#galleryState'); 
+    net[0]=True; g.evaluate("dispatchEvent(new Event('online'))"); g.wait_for_timeout(900); assert len(fotos())==2 and 'esperando' not in g.inner_text('#galleryState')
+    put('title','Outro cliente'); assert g.input_value('[name=gallery]')==''; g.click('#closeSetup'); assert g.locator('#startQr').is_hidden(); foto(); g.click('#done'); g.wait_for_timeout(500); assert len(fotos())==2
     # celular pequeno
     g.set_viewport_size({'width':390,'height':760}); g.click('#openSetup'); g.fill('#dlgInput','4321'); g.click('#dlgYes'); g.wait_for_selector('#setup:not([hidden])'); g.select_option('[name=layout]','strip4'); g.wait_for_timeout(300); g.click('#openEditor'); g.wait_for_timeout(400); shot('phone-editor'); g.click('#edDone'); g.select_option('[name=layout]','full'); g.wait_for_timeout(300); g.click('#closeSetup')
     g.set_viewport_size({'width':375,'height':667}); shot('phone-start'); g.click('#go'); g.wait_for_selector('#review:not([hidden])',timeout=20000); g.wait_for_timeout(300); shot('phone-review')

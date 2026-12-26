@@ -2,11 +2,10 @@
 // Cada quadro tem n = número da pose. Quadros com o mesmo n repetem a mesma foto.
 const two=(half,list)=>[0,half].flatMap(dx=>list.map(([x,y,w,h],i)=>({n:i+1,x:x+dx,y,w,h})));
 export const LAYOUTS = {
-  full:     { w:1200, h:1800, print:true, slots:[{n:1,x:60,y:60,w:1080,h:1380}], foot:[0,1440,1200,360] },
-  polaroid: { w:1800, h:1200, print:true, half:900, white:true, slots:two(900,[[60,60,780,840]]), foot:[0,900,900,300] },
-  strip3:   { w:1200, h:1800, print:true, half:600, slots:two(600,[[45,60,510,450],[45,535,510,450],[45,1010,510,450]]), foot:[0,1460,600,340] },
-  strip4:   { w:1200, h:1800, print:true, half:600, slots:two(600,[[45,45,510,345],[45,405,510,345],[45,765,510,345],[45,1125,510,345]]), foot:[0,1470,600,330] },
-  story:    { w:1080, h:1920, print:false, slots:[{n:1,x:60,y:60,w:960,h:1440}], foot:[0,1520,1080,340] },
+  full:     { w:1200, h:1800, slots:[{n:1,x:60,y:60,w:1080,h:1380}], foot:[0,1440,1200,360] },
+  polaroid: { w:1800, h:1200, half:900, white:true, slots:two(900,[[60,60,780,840]]), foot:[0,900,900,300] },
+  strip3:   { w:1200, h:1800, half:600, slots:two(600,[[45,60,510,450],[45,535,510,450],[45,1010,510,450]]), foot:[0,1460,600,340] },
+  strip4:   { w:1200, h:1800, half:600, slots:two(600,[[45,45,510,345],[45,405,510,345],[45,765,510,345],[45,1125,510,345]]), foot:[0,1470,600,330] },
 };
 export const POSE_COLORS=['#5c9e4a','#3f86c4','#d9a02b','#b8578f','#7a62c9','#4aa39a'];
 export const MAX_POSE=POSE_COLORS.length;

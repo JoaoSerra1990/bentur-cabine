@@ -9,7 +9,7 @@ No máximo 5 problemas reais, do mais grave ao menos grave: arquivo e linha, o q
 Prioridade: perda de foto, travamento, falha sem internet, impressão errada, privacidade dos convidados.
 
 ## Regras do código
-- HTML, CSS e JavaScript puros, sem etapa de build e sem dependências externas.
+- HTML, CSS e JavaScript puros, sem etapa de build e sem dependências externas (`vendor-qrcode.js` é a biblioteca MIT qrcode-generator, copiada sem alterações).
 - Precisa funcionar no Safari do iPhone/iPad e no Chrome do Android.
 - Textos em português, curtos e com acentuação correta.
 - Salvar a foto no aparelho antes de mostrar imprimir ou enviar.

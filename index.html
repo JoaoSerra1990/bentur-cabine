@@ -21,6 +21,7 @@
     <h1 id="startTitle"></h1>
     <p id="startSub"></p>
     <button id="go" class="big">Tirar foto</button>
+    <figure id="startQr" hidden><div></div><figcaption>Veja todas as fotos</figcaption></figure>
   </section>
 
   <section id="capture" class="screen" hidden>
@@ -46,11 +47,10 @@
       <label>Nome do evento<input name="title" maxlength="40"></label>
       <label>Frase ou data<input name="sub" maxlength="60"></label>
       <div class="file"><label>Modelo da foto<select name="layout">
-        <option value="full">Impressa 10×15, 1 foto</option>
-        <option value="polaroid">Impressa 15×10, 2 Polaroids</option>
-        <option value="strip3">Impressa em tirinhas, 3 poses</option>
-        <option value="strip4">Impressa em tirinhas, 4 poses</option>
-        <option value="story">Digital, story</option></select></label><button type="button" id="openEditor" class="accent">Posicionar as fotos</button></div>
+        <option value="full">10×15, 1 foto</option>
+        <option value="polaroid">15×10, 2 Polaroids</option>
+        <option value="strip3">Tirinhas, 3 poses</option>
+        <option value="strip4">Tirinhas, 4 poses</option></select></label><button type="button" id="openEditor" class="accent">Posicionar as fotos</button></div>
       <label>Segundos antes da primeira foto<input name="seconds" type="number" inputmode="numeric" min="1" max="30"></label>
       <label id="gapRow">Segundos entre uma foto e outra<input name="gap" type="number" inputmode="numeric" min="1" max="30"></label>
       <label>Câmera<select name="camera"><option value="user">Frontal</option><option value="environment">Traseira</option></select></label>
@@ -66,6 +66,16 @@
     <h3>Prévia do modelo</h3>
     <img id="preview" alt="Prévia da foto com a moldura">
     <button id="testPrint" type="button">Imprimir teste</button>
+    <h3>Galeria e QR code do evento</h3>
+    <p class="hint" id="galleryState"></p>
+    <div id="qrPreview"></div>
+    <div class="row"><button id="makeGallery" type="button" class="accent">Criar galeria no Drive</button><button id="saveQr" type="button">Baixar QR code</button><button id="printQr" type="button">Imprimir QR code</button><button id="shareLink" type="button">Enviar link</button></div>
+    <div class="fields">
+      <label>Link da galeria<input form="form" name="gallery" type="url" placeholder="https://"></label>
+      <label class="check"><input form="form" name="showQr" type="checkbox"> Mostrar QR code na tela inicial</label>
+      <label>Endereço do script do Google<input form="form" name="sendUrl" type="url" placeholder="https://script.google.com/…/exec"></label>
+      <label>Chave do script<input form="form" name="sendKey" type="password" autocomplete="off"></label>
+    </div>
     <h3>Fotos neste aparelho: <span id="total">0</span></h3>
     <p class="hint">Impressões pedidas: <span id="printed">0</span></p>
     <div class="row"><button id="exportAll" type="button">Baixar todas</button><button id="wipe" type="button" class="danger">Apagar todas</button></div>
