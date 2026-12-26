@@ -80,7 +80,12 @@ with sync_playwright() as p:
     assert Image.open(io.BytesIO(base64.b64decode(fotos()[0]['dados']))).size==(1200,1800) and fotos()[0]['evento']=='EV1'
     net[0]=False; foto(); g.click('#done'); g.wait_for_timeout(500); assert len(fotos())==1; g.reload(); g.wait_for_timeout(600); setup(); assert '1 foto(s) esperando' in g.inner_text('#galleryState'); 
     net[0]=True; g.evaluate("dispatchEvent(new Event('online'))"); g.wait_for_timeout(900); assert len(fotos())==2 and 'esperando' not in g.inner_text('#galleryState')
-    put('title','Outro cliente'); assert g.input_value('[name=gallery]')==''; g.click('#closeSetup'); assert g.locator('#startQr').is_hidden(); foto(); g.click('#done'); g.wait_for_timeout(500); assert len(fotos())==2
+    # impressão pelo notebook: mesmo pedido ao repetir após falha
+    prints=lambda:[d for d in sent if d['acao']=='imprimir']
+    g.select_option('[name=layout]','strip3'); g.select_option('[name=printVia]','notebook'); g.wait_for_timeout(300); g.click('#closeSetup'); foto(); net[0]=False; g.click('#print'); g.wait_for_timeout(400); assert not prints()
+    old=g.evaluate('window.prints'); net[0]=True; g.click('#more'); g.click('#print'); g.wait_for_timeout(600); assert len(prints())==1 and prints()[0]['corte'] is True and prints()[0]['copias']==2 and g.evaluate('window.prints')==old
+    g.click('#done'); g.wait_for_timeout(500); setup(); g.select_option('[name=layout]','full'); g.select_option('[name=printVia]','device'); g.wait_for_timeout(300); base=len(fotos())
+    put('title','Outro cliente'); assert g.input_value('[name=gallery]')==''; g.click('#closeSetup'); assert g.locator('#startQr').is_hidden(); foto(); g.click('#done'); g.wait_for_timeout(500); assert len(fotos())==base
     # celular pequeno
     g.set_viewport_size({'width':390,'height':760}); g.click('#openSetup'); g.fill('#dlgInput','4321'); g.click('#dlgYes'); g.wait_for_selector('#setup:not([hidden])'); g.select_option('[name=layout]','strip4'); g.wait_for_timeout(300); g.click('#openEditor'); g.wait_for_timeout(400); shot('phone-editor'); g.click('#edDone'); g.select_option('[name=layout]','full'); g.wait_for_timeout(300); g.click('#closeSetup')
     g.set_viewport_size({'width':375,'height':667}); shot('phone-start'); g.click('#go'); g.wait_for_selector('#review:not([hidden])',timeout=20000); g.wait_for_timeout(300); shot('phone-review')

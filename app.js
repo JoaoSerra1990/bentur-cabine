@@ -4,7 +4,7 @@ import * as db from './store.js';
 import * as gal from './gallery.js';
 
 const $=id=>document.getElementById(id), wait=ms=>new Promise(r=>setTimeout(r,ms));
-const DEFAULTS={title:'Sua festa',sub:'Toque para começar',layout:'full',seconds:3,gap:3,camera:'user',maxCopies:2,color:'#ff6a3d',pin:'',canPrint:true,canShare:true,gallery:'',showQr:true,sendUrl:'',sendKey:''};
+const DEFAULTS={title:'Sua festa',sub:'Toque para começar',layout:'full',seconds:3,gap:3,camera:'user',maxCopies:2,color:'#ff6a3d',pin:'',canPrint:true,canShare:true,gallery:'',showQr:true,sendUrl:'',sendKey:'',printVia:'device'};
 let cfg={...DEFAULTS}, frame=null, logoUrl='', stream=null, run=0, current=null, copies=1, printed=0, idle, lock, resultUrl='', previewUrl='', thumbs=[], busy=false, startOver=false;
 
 function show(id){ document.querySelectorAll('.screen').forEach(s=>s.hidden=s.id!==id); clearTimeout(idle);
@@ -53,10 +53,10 @@ async function session(){
   }
   $('shotInfo').textContent='Montando sua foto…';
   try{
-    const blob=await jpg(compose(shots,cfg,frame)); let id=null;
-    try{ id=await db.addPhoto(blob); }catch{ toast('A foto não ficou salva no aparelho. Envie ou imprima antes de sair.'); }
+    const cut=cfg.layout.startsWith('strip'), blob=await jpg(compose(shots,cfg,frame)); let id=null;
+    try{ id=await db.addPhoto(blob,cut); }catch{ toast('A foto não ficou salva no aparelho. Envie ou imprima antes de sair.'); }
     if(id&&cfg.ev&&cfg.sendUrl) await db.enqueue(id,cfg.ev,me===run).catch(()=>toast('Esta foto não entrou na fila da galeria'));
-    if(me!==run) return; openReview({blob,id,held:!!(id&&cfg.ev&&cfg.sendUrl),ev:cfg.ev},false);
+    if(me!==run) return; openReview({blob,id,cut,held:!!(id&&cfg.ev&&cfg.sendUrl),ev:cfg.ev},false);
   }catch(e){ if(me!==run) return; $('problemTitle').textContent='A foto não ficou pronta'; $('problemText').textContent=e.message; show('problem'); }
 }
 function openReview(p,fromGallery){ current=p; startOver=fromGallery; copies=1; $('copies').textContent=1; URL.revokeObjectURL(resultUrl); $('result').src=resultUrl=URL.createObjectURL(p.blob);
@@ -65,11 +65,22 @@ function openReview(p,fromGallery){ current=p; startOver=fromGallery; copies=1; 
 async function release(){ const p=current; if(!p?.held) return; p.held=false; try{ await db.enqueue(p.id,p.ev,false); send(); }catch{ toast('Esta foto não entrou na fila da galeria'); } }
 async function redo(){ const p=current; if(p?.held){ p.held=false; await db.unqueue(p.id).catch(()=>{}); } session(); }
 const send=()=>gal.sendQueue(()=>cfg,()=>{ if(!$('setup').hidden) paintGallery(); });
+const isStrip=p=>!!p.cut;
 function finish(){ release(); if(startOver){ startOver=false; return openSetup(true); } run++; stopCam(); current=null; show('start'); }
 
 // ---------- impressão e envio ----------
-async function printBlob(blob,n){
-  if(busy) return; busy=true;
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+let job=null; // se a internet falhar, tocar de novo repete o MESMO pedido e não duplica a impressão
+async function printVia(blob,n,cut){
+  if(!cfg.sendUrl) return toast('Falta ligar o script do Google nas configurações');
+  if(job?.blob!==blob||job.n!==n) job={blob,n,id:newId()};
+  busy=true; $('print').disabled=true; toast('Enviando para a impressora…');
+  try{ await gal.sendPrint(cfg,blob,n,cut,job.id); job=null; printed+=n; db.set('printed',printed).catch(()=>{}); toast(n>1?`${n} cópias na fila da impressora`:'Foto na fila da impressora'); }
+  catch(e){ toast(e instanceof TypeError||e.name==='TimeoutError'?'Sem internet: a foto não foi para a impressora. Toque em Imprimir de novo.':e.message); }
+  finally{ busy=false; $('print').disabled=false; }
+}
+async function printBlob(blob,n,cut=false){
+  if(busy) return; if(cfg.printVia==='notebook') return printVia(blob,n,cut); busy=true;
   try{
     const img=await loadImg(blob), wide=img.naturalWidth>img.naturalHeight, url=URL.createObjectURL(blob), sheet=$('sheet'); sheet.replaceChildren();
     let st=$('pageSize'); if(!st){ st=document.createElement('style'); st.id='pageSize'; document.head.append(st); }
@@ -112,7 +123,7 @@ async function keepAwake(){ try{ if('wakeLock' in navigator&&(!lock||lock.releas
 
 $('go').onclick=session; $('cancel').onclick=()=>{ startOver=false; finish(); }; $('done').onclick=finish; $('again').onclick=redo; $('retry').onclick=session; $('home').onclick=()=>{ startOver=false; finish(); };
 $('less').onclick=()=>$('copies').textContent=copies=Math.max(1,copies-1); $('more').onclick=()=>$('copies').textContent=copies=Math.min(cfg.maxCopies,copies+1);
-$('print').onclick=()=>{ release(); printBlob(current.blob,copies); }; $('share').onclick=()=>{ release(); share([fileOf(current)]); }; $('testPrint').onclick=()=>printBlob(testBlob,1);
+$('print').onclick=()=>{ release(); printBlob(current.blob,copies,isStrip(current)); }; $('share').onclick=()=>{ release(); share([fileOf(current)]); }; $('testPrint').onclick=()=>printBlob(testBlob,1,cfg.layout.startsWith('strip'));
 $('openSetup').onclick=()=>openSetup(false); $('closeSetup').onclick=async()=>{ await saveForm(); show('start'); keepAwake(); };
 $('form').onsubmit=e=>e.preventDefault(); $('setup').addEventListener('change',async e=>{ if(e.target.name){ await saveForm(); paintGallery(); send(); } });
 $('makeGallery').onclick=async()=>{ await saveForm(); if(!cfg.sendUrl) return toast('Primeiro cole o endereço do script do Google'); const b=$('makeGallery'); b.disabled=true; b.textContent='Criando…';

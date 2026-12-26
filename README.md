@@ -30,6 +30,14 @@ As fotos sobem com o app aberto. Quem tem o link ou o QR code vê todas as fotos
 O app usa a impressão do próprio sistema: aparece qualquer impressora que o aparelho enxergue. Escolha papel 10×15 e sem margem.
 O corte ao meio é uma opção da impressora (na DNP, do driver ou da ponte Wi-Fi), não do app.
 
+### Pelo notebook ligado na impressora (Windows)
+1. Instale o driver da DNP. Deixe a impressora em papel 6x4, sem corte.
+2. Adicione a mesma impressora outra vez, com outro nome, e ligue nela o corte de 2 polegadas (*2inch cut*). Ela será usada nas tirinhas.
+3. Copie a pasta `notebook` para o computador e abra `Ligar impressao.bat`. Na primeira vez, cole o endereço e a chave do script e escolha as duas impressoras.
+4. No app, em **Imprimir por**, escolha **Notebook ligado na impressora**.
+
+O pedido passa pela internet (Google Drive), então os dois aparelhos precisam de internet, mas não precisam estar no mesmo Wi-Fi. Sem internet, este modo não imprime.
+
 ## Testar
 `pip install playwright pillow && playwright install chromium && python3 tests/smoke.py`
 

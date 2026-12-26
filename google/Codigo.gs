@@ -16,6 +16,9 @@ function doPost(e) {
     if (d.chave !== CHAVE) return sai({ ok: false, erro: 'Chave incorreta' });
     if (d.acao === 'evento') return sai(evento(d));
     if (d.acao === 'foto') return sai(foto(d));
+    if (d.acao === 'imprimir') return sai(imprimir(d));
+    if (d.acao === 'fila') return sai(fila());
+    if (d.acao === 'impresso') return sai(impresso(d));
     return sai({ ok: false, erro: 'Pedido desconhecido' });
   } catch (err) { return sai({ ok: false, erro: String(err.message || err) }); }
 }
@@ -44,5 +47,35 @@ function foto(d) {
   if (!pais.hasNext() || pais.next().getId() !== raiz().getId()) return { ok: false, erro: 'Esse evento não é da cabine' };
   const nome = String(d.arquivo).replace(/[^\w.-]/g, '_').slice(0, 80);
   if (!p.getFilesByName(nome).hasNext()) p.createFile(Utilities.newBlob(Utilities.base64Decode(d.dados), 'image/jpeg', nome));
+  return { ok: true };
+}
+
+// ---------- fila de impressão: o app põe, o notebook busca, imprime e avisa ----------
+// Fica numa pasta particular, fora da pasta das galerias.
+function pastaFila() {
+  const nome = 'Cabine Bentur - Fila de impressão', it = DriveApp.getRootFolder().getFoldersByName(nome);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(nome);
+}
+function imprimir(d) {
+  const id = String(d.id).replace(/[^\w]/g, '').slice(0, 40), copias = Math.min(10, Math.max(1, parseInt(d.copias, 10) || 1)), corte = d.corte ? 'tira' : 'normal';
+  if (!id) return { ok: false, erro: 'Falta o número do pedido' };
+  const trava = LockService.getScriptLock(); trava.waitLock(20000);
+  try {
+    // o mesmo pedido repetido (internet instável) não imprime duas vezes
+    const cache = CacheService.getScriptCache(); if (cache.get('p' + id)) return { ok: true };
+    pastaFila().createFile(Utilities.newBlob(Utilities.base64Decode(d.dados), 'image/jpeg', [Date.now(), id, copias, corte].join('_') + '.jpg'));
+    cache.put('p' + id, '1', 21600); return { ok: true };
+  } finally { trava.releaseLock(); }
+}
+function fila() {
+  const it = pastaFila().getFiles(); let f = null, total = 0;
+  while (it.hasNext()) { const x = it.next(); total++; if (!f || x.getName() < f.getName()) f = x; }
+  if (!f) return { ok: true, total: 0 };
+  const p = f.getName().replace('.jpg', '').split('_');
+  return { ok: true, total: total, arquivo: f.getId(), pedido: p[1], copias: Number(p[2]), corte: p[3], criado: Number(p[0]), dados: Utilities.base64Encode(f.getBlob().getBytes()) };
+}
+function impresso(d) {
+  const it = pastaFila().getFiles();
+  while (it.hasNext()) { const f = it.next(); if (f.getId() === d.arquivo) { f.setTrashed(true); break; } }
   return { ok: true };
 }

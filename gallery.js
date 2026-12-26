@@ -25,6 +25,7 @@ async function call(cfg,body){
 }
 export async function createEvent(cfg){ const d=new Date(), day=[d.getDate(),d.getMonth()+1,d.getFullYear()].map(v=>String(v).padStart(2,'0')).join('-'); const j=await call(cfg,{acao:'evento',nome:`${cfg.title} ${day}`}); if(!isLink(j.url)) throw new Error('O script não devolveu o link'); return {id:j.id,url:j.url}; }
 
+export async function sendPrint(cfg,blob,copies,cut,id){ return call(cfg,{acao:'imprimir',id,copias:copies,corte:cut,dados:await b64(blob)}); }
 const b64=blob=>new Promise((ok,no)=>{ const r=new FileReader(); r.onload=()=>ok(r.result.split(',')[1]); r.onerror=()=>no(r.error); r.readAsDataURL(blob); });
 let working=false, timer, device;
 export let lastError='';
