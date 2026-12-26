@@ -1,19 +1,28 @@
 /**
- * Galeria da Cabine Bentur no Google Drive.
+ * Galeria e impressão da Cabine Bentur no Google Drive.
  * Roda na SUA conta Google. O app envia as fotos para cá e cada evento ganha uma pasta com link.
  *
- * 1. Troque a CHAVE por uma senha longa só sua (a mesma vai no app).
- * 2. PASTA: cole o link da pasta do Drive, ou deixe vazio para criar "Cabine Bentur".
- * 3. Implantar > Nova implantação > App da Web > Executar como: Eu > Quem tem acesso: Qualquer pessoa.
+ * 1. Execute mostrarLigacao uma vez e autorize. Ela cria as pastas e a chave.
+ * 2. Implantar > Nova implantação > App da Web > Executar como: Eu > Quem tem acesso: Qualquer pessoa.
+ * 3. O endereço (/exec) e a chave que aparece no registro vão no app e no notebook. Não divulgue a chave.
  */
-const CHAVE = 'TROQUE-AQUI';
-const PASTA = '';
+const PASTA = ''; // opcional: link de uma pasta do Drive. Vazio usa "Cabine Bentur".
+
+function chaveSecreta() {
+  const p = PropertiesService.getScriptProperties(); let c = p.getProperty('CHAVE');
+  if (!c) { c = 'bentur-' + Utilities.getUuid().replace(/-/g, ''); p.setProperty('CHAVE', c); }
+  return c;
+}
+function mostrarLigacao() {
+  const r = raiz(); pastaFila();
+  Logger.log('Pasta das galerias: ' + r.getUrl());
+  Logger.log('Chave (cole no app e no notebook): ' + chaveSecreta());
+}
 
 function doPost(e) {
   try {
     const d = JSON.parse(e.postData.contents);
-    if (CHAVE === 'TROQUE-AQUI' || CHAVE.length < 10) return sai({ ok: false, erro: 'Troque a CHAVE no script por uma senha com 10 letras ou mais' });
-    if (d.chave !== CHAVE) return sai({ ok: false, erro: 'Chave incorreta' });
+    if (d.chave !== chaveSecreta()) return sai({ ok: false, erro: 'Chave incorreta' });
     if (d.acao === 'evento') return sai(evento(d));
     if (d.acao === 'foto') return sai(foto(d));
     if (d.acao === 'imprimir') return sai(imprimir(d));
