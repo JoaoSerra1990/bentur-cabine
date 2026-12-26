@@ -45,19 +45,21 @@
     <form id="form" autocomplete="off">
       <label>Nome do evento<input name="title" maxlength="40"></label>
       <label>Frase ou data<input name="sub" maxlength="60"></label>
-      <label>Modelo da foto<select name="layout">
-        <option value="one">1 foto, 10×15 em pé</option>
-        <option value="wide">1 foto, 10×15 deitada</option>
-        <option value="four">4 fotos, 10×15 em pé</option>
-        <option value="strip">3 fotos, 2 tiras de 5×15</option></select></label>
-      <label>Contagem regressiva<select name="seconds"><option>3</option><option>5</option><option>10</option></select></label>
+      <div class="file"><label>Modelo da foto<select name="layout">
+        <option value="full">Impressa 10×15, 1 foto</option>
+        <option value="polaroid">Impressa 15×10, 2 Polaroids</option>
+        <option value="strip3">Impressa em tirinhas, 3 poses</option>
+        <option value="strip4">Impressa em tirinhas, 4 poses</option>
+        <option value="story">Digital, story</option></select></label><button type="button" id="openEditor" class="accent">Posicionar as fotos</button></div>
+      <label>Segundos antes da primeira foto<input name="seconds" type="number" inputmode="numeric" min="1" max="30"></label>
+      <label id="gapRow">Segundos entre uma foto e outra<input name="gap" type="number" inputmode="numeric" min="1" max="30"></label>
       <label>Câmera<select name="camera"><option value="user">Frontal</option><option value="environment">Traseira</option></select></label>
       <label>Máximo de cópias por foto<input name="maxCopies" type="number" min="1" max="10"></label>
       <label>Cor do evento<input name="color" type="color"></label>
       <label>Senha do operador (opcional)<input name="pin" inputmode="numeric" maxlength="8"></label>
       <label class="check"><input name="canPrint" type="checkbox"> Mostrar botão Imprimir</label>
       <label class="check"><input name="canShare" type="checkbox"> Mostrar botão Enviar</label>
-      <div class="file"><label>Moldura (PNG transparente)<input id="frameFile" type="file" accept="image/png"></label><button type="button" id="clearFrame">Remover moldura</button></div>
+      <div class="file"><label>Moldura deste modelo (PNG ou JPG)<input id="frameFile" type="file" accept="image/png,image/jpeg,image/webp"></label><button type="button" id="clearFrame">Remover moldura</button></div>
       <p class="hint" id="frameHint"></p>
       <div class="file"><label>Logo da tela inicial<input id="logoFile" type="file" accept="image/*"></label><button type="button" id="clearLogo">Remover logo</button></div>
     </form>
@@ -68,6 +70,17 @@
     <p class="hint">Impressões pedidas: <span id="printed">0</span></p>
     <div class="row"><button id="exportAll" type="button">Baixar todas</button><button id="wipe" type="button" class="danger">Apagar todas</button></div>
     <div id="gallery"></div>
+  </section>
+
+  <section id="editor" class="screen" hidden>
+    <header><button id="edUndo">Desfazer</button><span id="edInfo" role="status"></span><button id="edDone">Pronto</button></header>
+    <div class="edArea"><div id="edStage"><div id="edCanvas"></div><div id="edCut"></div><div id="edBoxes"></div></div></div>
+    <div class="edTools">
+      <div class="stepper"><span>Pose</span><button id="edPoseLess" aria-label="Pose anterior">−</button><output id="edPose">1</output><button id="edPoseMore" aria-label="Próxima pose">+</button></div>
+      <button id="edAdd">Adicionar</button><button id="edDup">Duplicar</button><button id="edDel">Remover</button><button id="edMirror">Repetir na outra metade</button><button id="edReset">Voltar ao padrão</button>
+      <select id="edMode" aria-label="Posição da moldura"><option value="front">Moldura na frente da foto</option><option value="back">Moldura atrás da foto</option></select>
+    </div>
+    <div class="edNums"><label>Esquerda<input id="ed_x" type="number" inputmode="numeric"></label><label>Topo<input id="ed_y" type="number" inputmode="numeric"></label><label>Largura<input id="ed_w" type="number" inputmode="numeric"></label><label>Altura<input id="ed_h" type="number" inputmode="numeric"></label></div>
   </section>
 
   <section id="problem" class="screen" hidden><h2 id="problemTitle"></h2><p id="problemText"></p><button id="retry" class="big">Tentar de novo</button><button id="home" class="ghost">Voltar ao início</button></section>

@@ -11,8 +11,8 @@ export const get=k=>run('kv','readonly',s=>s.get(k));
 export const set=(k,v)=>run('kv','readwrite',s=>s.put(v,k));
 export const saveImage=async(k,b)=>b?set(k,{data:await b.arrayBuffer(),type:b.type}):set(k,null);
 export const loadImage=async k=>{ const r=await get(k); return r?toBlob(r):null; };
-export async function addPhoto(blob){ const data=await blob.arrayBuffer(); return run('photos','readwrite',s=>s.add({data,type:blob.type,at:Date.now()})); }
+export async function addPhoto(blob,print=true){ const data=await blob.arrayBuffer(); return run('photos','readwrite',s=>s.add({data,type:blob.type,print,at:Date.now()})); }
 export const countPhotos=()=>run('photos','readonly',s=>s.count());
 export const photoIds=()=>run('photos','readonly',s=>s.getAllKeys());
-export const getPhoto=async id=>{ const r=await run('photos','readonly',s=>s.get(id)); return r&&{id,at:r.at,blob:toBlob(r)}; };
+export const getPhoto=async id=>{ const r=await run('photos','readonly',s=>s.get(id)); return r&&{id,at:r.at,print:r.print,blob:toBlob(r)}; };
 export const wipePhotos=()=>run('photos','readwrite',s=>s.clear());

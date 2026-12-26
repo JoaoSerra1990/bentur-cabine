@@ -4,9 +4,10 @@ Cabine de fotos para eventos. Roda no navegador do Android, iPhone e iPad, insta
 
 ## O que já faz
 - Tela inicial com nome, frase, cor e logo do evento
-- 4 modelos a 300 dpi: 1 foto em pé, 1 foto deitada, 4 fotos e 2 tiras de 3 fotos
-- Moldura em PNG transparente
-- Contagem regressiva, refazer, cópias com limite, envio e impressão
+- Modelos: 10×15 com 1 foto, 15×10 com 2 Polaroids, tirinhas de 3 ou 4 poses e story digital (sem impressão)
+- Editor dos quadros: arrastar, redimensionar, numerar, duplicar e desfazer. Quadros com o mesmo número repetem a mesma foto
+- Uma moldura por modelo, na frente ou atrás das fotos
+- Segundos antes da primeira foto e entre uma e outra, refazer, cópias com limite, envio e impressão
 - Senha simples do operador (evita toque acidental; não é proteção forte)
 - Fotos guardadas só no aparelho, com opção de baixar e apagar todas
 
@@ -16,7 +17,7 @@ A cada publicação, mude `VERSION` em `sw.js`; sem isso o aparelho continua com
 
 ## Imprimir
 O app usa a impressão do próprio sistema: aparece qualquer impressora que o aparelho enxergue. Escolha papel 10×15 e sem margem.
-Nas tiras, a folha 10×15 traz duas iguais; o corte ao meio depende da impressora ou da guilhotina.
+O corte ao meio é uma opção da impressora (na DNP, do driver ou da ponte Wi-Fi), não do app.
 
 ## Testar
 `pip install playwright pillow && playwright install chromium && python3 tests/smoke.py`

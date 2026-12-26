@@ -1,8 +1,9 @@
-import { LAYOUTS, slotsFor, compose, readable } from './layout.js';
+import { LAYOUTS, slotsFor, posesOf, compose, readable } from './layout.js';
+import { openEditor, layout as fitEditor } from './editor.js';
 import * as db from './store.js';
 
 const $=id=>document.getElementById(id), wait=ms=>new Promise(r=>setTimeout(r,ms));
-const DEFAULTS={title:'Sua festa',sub:'Toque para começar',layout:'one',seconds:3,camera:'user',maxCopies:2,color:'#ff6a3d',pin:'',canPrint:true,canShare:true};
+const DEFAULTS={title:'Sua festa',sub:'Toque para começar',layout:'full',seconds:3,gap:3,camera:'user',maxCopies:2,color:'#ff6a3d',pin:'',canPrint:true,canShare:true};
 let cfg={...DEFAULTS}, frame=null, logoUrl='', stream=null, run=0, current=null, copies=1, printed=0, idle, lock, resultUrl='', previewUrl='', thumbs=[], busy=false, startOver=false;
 
 function show(id){ document.querySelectorAll('.screen').forEach(s=>s.hidden=s.id!==id); clearTimeout(idle);
@@ -30,31 +31,33 @@ async function startCam(){
 function camProblem(e){ stopCam();
   const m={NotAllowedError:'Libere a câmera para este site nos ajustes do aparelho.',NotFoundError:'Nenhuma câmera foi encontrada.',NotReadableError:'Outro aplicativo está usando a câmera. Feche-o e tente de novo.',NoApi:'Abra o app por um endereço https:// para usar a câmera.'};
   $('problemTitle').textContent='A câmera não abriu'; $('problemText').textContent=m[e.name]||e.message||'Tente de novo.'; show('problem'); }
-function sizeStage(){ const [, ,w,h]=slotsFor(cfg.layout,!!frame)[0], mw=innerWidth-40, mh=innerHeight-190, s=Math.min(mw/w,mh/h); $('stage').style.width=w*s+'px'; $('stage').style.height=h*s+'px'; }
+let framing=1;
+function sizeStage(){ const {w,h}=slotsFor(cfg,!!frame).find(s=>s.n===framing)||LAYOUTS[cfg.layout], mw=innerWidth-40, mh=innerHeight-190, s=Math.min(mw/w,mh/h); $('stage').style.width=w*s+'px'; $('stage').style.height=h*s+'px'; }
 function grab(){ const v=$('video'), c=document.createElement('canvas'); c.width=v.videoWidth; c.height=v.videoHeight; c.getContext('2d').drawImage(v,0,0); return c; }
 
 // ---------- sessão ----------
 async function session(){
-  const me=++run, n=LAYOUTS[cfg.layout].shots, shots=[]; $('count').textContent=''; $('shotInfo').textContent='Abrindo a câmera…'; sizeStage(); show('capture'); keepAwake();
+  const me=++run, poses=posesOf(slotsFor(cfg,!!frame)), n=poses.length, shots={}; framing=poses[0]; $('count').textContent=''; $('shotInfo').textContent='Abrindo a câmera…'; sizeStage(); show('capture'); keepAwake();
   try{ await startCam(); }catch(e){ if(me===run) camProblem(e); return; }
   if(me!==run) return;
   for(let i=0;i<n;i++){
+    framing=poses[i]; sizeStage();
     $('shotInfo').textContent=n>1?`Foto ${i+1} de ${n}`:'Olhe para a câmera';
-    for(let s=+cfg.seconds;s>0;s--){ $('count').textContent=s; await wait(1000); if(me!==run) return; }
+    for(let s=i?cfg.gap:cfg.seconds;s>0;s--){ $('count').textContent=s; await wait(1000); if(me!==run) return; }
     $('count').textContent='';
     if(stream?.getVideoTracks()[0]?.readyState!=='live') return camProblem(new Error('A câmera foi interrompida. Tente de novo.'));
-    shots.push(grab()); $('flash').classList.remove('on'); void $('flash').offsetWidth; $('flash').classList.add('on');
-    await wait(n>1?900:350); if(me!==run) return;
+    shots[poses[i]]=grab(); $('flash').classList.remove('on'); void $('flash').offsetWidth; $('flash').classList.add('on');
+    if(i===n-1) await wait(350); if(me!==run) return;
   }
   $('shotInfo').textContent='Montando sua foto…';
   try{
     const blob=await jpg(compose(shots,cfg,frame)); let id=null;
-    try{ id=await db.addPhoto(blob); }catch{ toast('A foto não ficou salva no aparelho. Envie ou imprima antes de sair.'); }
-    if(me!==run) return; openReview({blob,id},false);
+    try{ id=await db.addPhoto(blob,LAYOUTS[cfg.layout].print); }catch{ toast('A foto não ficou salva no aparelho. Envie ou imprima antes de sair.'); }
+    if(me!==run) return; openReview({blob,id,print:LAYOUTS[cfg.layout].print},false);
   }catch(e){ if(me!==run) return; $('problemTitle').textContent='A foto não ficou pronta'; $('problemText').textContent=e.message; show('problem'); }
 }
 function openReview(p,fromGallery){ current=p; startOver=fromGallery; copies=1; $('copies').textContent=1; URL.revokeObjectURL(resultUrl); $('result').src=resultUrl=URL.createObjectURL(p.blob);
-  $('print').hidden=!cfg.canPrint; $('copiesRow').hidden=!cfg.canPrint||cfg.maxCopies<2; $('share').hidden=!cfg.canShare; $('again').hidden=fromGallery; show('review'); }
+  const canPrint=cfg.canPrint&&p.print!==false; $('print').hidden=!canPrint; $('copiesRow').hidden=!canPrint||cfg.maxCopies<2; $('share').hidden=!cfg.canShare; $('again').hidden=fromGallery; show('review'); }
 function finish(){ if(startOver){ startOver=false; return openSetup(true); } run++; stopCam(); current=null; show('start'); }
 
 // ---------- impressão e envio ----------
@@ -79,10 +82,12 @@ async function openSetup(skip){
   run++; stopCam(); const f=$('form'); for(const k in DEFAULTS){ const el=f.elements[k]; if(el.type==='checkbox') el.checked=cfg[k]; else el.value=cfg[k]; }
   show('setup'); await refresh(); }
 async function saveForm(){ const f=$('form').elements, next={...cfg}; for(const k in DEFAULTS) next[k]=f[k].type==='checkbox'?f[k].checked:f[k].value.trim();
-  next.seconds=+next.seconds; next.maxCopies=Math.min(10,Math.max(1,parseInt(next.maxCopies)||1)); cfg=next; paintStart();
+  const secs=v=>Math.min(30,Math.max(1,parseInt(v)||3)); next.seconds=secs(next.seconds); next.gap=secs(next.gap); f.seconds.value=next.seconds; f.gap.value=next.gap;
+  const swap=next.layout!==cfg.layout; next.maxCopies=Math.min(10,Math.max(1,parseInt(next.maxCopies)||1)); cfg=next; if(swap) await loadFrame(); paintStart();
   try{ await db.set('cfg',cfg); }catch{ toast('Não consegui salvar a configuração neste aparelho'); } await preview(); }
-let testBlob; async function preview(){ testBlob=await jpg(compose([],cfg,frame)); URL.revokeObjectURL(previewUrl); $('preview').src=previewUrl=URL.createObjectURL(testBlob);
-  $('frameHint').textContent=`Tamanho ideal: ${LAYOUTS[cfg.layout].w}×${LAYOUTS[cfg.layout].h} px${cfg.layout==='strip'?' (ou 600×1800 para uma tira)':''}.`; }
+let testBlob; async function preview(){ testBlob=await jpg(compose({},cfg,frame)); $('gapRow').hidden=posesOf(slotsFor(cfg,!!frame)).length<2; $('testPrint').hidden=!LAYOUTS[cfg.layout].print; URL.revokeObjectURL(previewUrl); $('preview').src=previewUrl=URL.createObjectURL(testBlob);
+  const l=LAYOUTS[cfg.layout]; $('frameHint').textContent=`Tamanho ideal da moldura: ${l.w}×${l.h} px${l.half?`, ou ${l.half}×${l.h} para uma metade (o app repete na outra)`:''}.`; }
+async function loadFrame(){ frame=null; const f=await db.loadImage('frame:'+cfg.layout); if(f) frame=await loadImg(f); }
 async function refresh(){ await preview(); $('printed').textContent=printed; thumbs.forEach(u=>URL.revokeObjectURL(u)); thumbs=[]; $('gallery').replaceChildren();
   try{ const ids=await db.photoIds(); $('total').textContent=ids.length;
     for(const id of ids.reverse().slice(0,30)){ const p=await db.getPhoto(id); if(!p) continue; const b=document.createElement('button'), i=new Image(), u=URL.createObjectURL(p.blob); thumbs.push(u); i.src=u; i.alt='Abrir foto '+id; b.append(i); b.onclick=()=>openReview(p,true); $('gallery').append(b); }
@@ -96,18 +101,19 @@ $('less').onclick=()=>$('copies').textContent=copies=Math.max(1,copies-1); $('mo
 $('print').onclick=()=>printBlob(current.blob,copies); $('share').onclick=()=>share([fileOf(current)]); $('testPrint').onclick=()=>printBlob(testBlob,1);
 $('openSetup').onclick=()=>openSetup(false); $('closeSetup').onclick=async()=>{ await saveForm(); show('start'); keepAwake(); };
 $('form').onsubmit=e=>e.preventDefault(); $('form').onchange=e=>{ if(e.target.name) saveForm(); };
-$('frameFile').onchange=async e=>{ const r=await pickImage(e.target,'frame'); if(r){ frame=r.img; preview(); } };
+$('frameFile').onchange=async e=>{ const r=await pickImage(e.target,'frame:'+cfg.layout); if(r){ frame=r.img; preview(); } };
 $('logoFile').onchange=async e=>{ const r=await pickImage(e.target,'logo'); if(r){ URL.revokeObjectURL(logoUrl); logoUrl=URL.createObjectURL(r.file); paintStart(); toast('Logo salva'); } };
-$('clearFrame').onclick=async()=>{ await db.saveImage('frame',null); frame=null; preview(); };
+$('clearFrame').onclick=async()=>{ await db.saveImage('frame:'+cfg.layout,null); frame=null; preview(); };
 $('clearLogo').onclick=async()=>{ await db.saveImage('logo',null); logoUrl=''; paintStart(); toast('Logo removida'); };
 $('exportAll').onclick=async()=>{ const ids=await db.photoIds(); if(!ids.length) return toast('Ainda não há fotos'); toast(`Baixando ${ids.length} fotos…`); for(const id of ids){ const p=await db.getPhoto(id); if(p) download(fileOf(p)); await wait(400); } };
 $('wipe').onclick=async()=>{ const n=await db.countPhotos(); if(!n) return toast('Ainda não há fotos'); if(await ask(`Apagar ${n} foto(s) deste aparelho? Não dá para desfazer. Baixe todas antes.`)){ await db.wipePhotos(); printed=0; await db.set('printed',0); refresh(); } };
 document.addEventListener('pointerdown',()=>{ if(!$('review').hidden){ clearTimeout(idle); idle=setTimeout(finish,60000); } });
 document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(!$('capture').hidden){ startOver=false; finish(); } } else keepAwake(); });
-addEventListener('resize',sizeStage);
+addEventListener('resize',()=>{ sizeStage(); fitEditor(); });
+$('openEditor').onclick=async()=>{ await saveForm(); show('editor'); openEditor(cfg,frame,async r=>{ cfg={...cfg,...r}; show('setup'); try{ await db.set('cfg',cfg); }catch{ toast('Não consegui salvar o modelo neste aparelho'); } await preview(); $('openEditor').scrollIntoView({block:'center'}); }); };
 
 (async()=>{
-  try{ cfg={...DEFAULTS,...await db.get('cfg')}; printed=await db.get('printed')||0; const f=await db.loadImage('frame'); if(f) frame=await loadImg(f); const l=await db.loadImage('logo'); if(l) logoUrl=URL.createObjectURL(l); }catch{ toast('O armazenamento deste navegador está bloqueado'); }
+  try{ cfg={...DEFAULTS,...await db.get('cfg')}; printed=await db.get('printed')||0; await loadFrame(); const l=await db.loadImage('logo'); if(l) logoUrl=URL.createObjectURL(l); }catch{ toast('O armazenamento deste navegador está bloqueado'); }
   paintStart(); show('start'); navigator.storage?.persist?.().catch(()=>{});
   if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();

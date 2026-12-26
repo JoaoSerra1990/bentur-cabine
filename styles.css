@@ -30,7 +30,7 @@ button:disabled{opacity:.45}
 .scroll>*{max-width:760px;margin-inline:auto}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px}header button{background:var(--accent);color:var(--on)}
 form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:14px}
-label{display:grid;gap:6px;font-weight:600}
+label{display:grid;gap:6px;font-weight:600;align-self:start}
 input,select{font:inherit;min-height:50px;width:100%;border:1px solid #4b4060;border-radius:12px;background:var(--panel);color:var(--text);padding:8px 12px;-webkit-user-select:text;user-select:text}
 input[type=file]{font-size:15px}
 .check{display:flex;align-items:center;gap:12px}.check input{width:26px;min-height:26px;accent-color:var(--accent)}
@@ -43,6 +43,17 @@ dialog{border:0;border-radius:20px;background:var(--panel);color:var(--text);pad
 dialog form{display:block;margin:0}#dlgYes{background:var(--accent);color:var(--on)}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:#17131f;padding:12px 20px;border-radius:14px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}#toast.on{opacity:1}
 #sheet{display:none}
+.accent{background:var(--accent);color:var(--on)}
+#editor{gap:10px;padding-inline:12px;justify-content:flex-start}#editor header{width:100%;max-width:900px}#editor header #edUndo{background:#3a3149;color:var(--text)}#edInfo{color:var(--soft);font-size:15px}
+.edArea{flex:1;min-height:0;width:100%;display:grid;place-items:center;overflow:hidden}
+#edStage{position:relative;box-shadow:0 8px 40px #000a}#edCanvas canvas{width:100%;height:100%;display:block}#edCanvas,#edBoxes{position:absolute;inset:0}#edBoxes{touch-action:none}
+#edCut{position:absolute;top:0;bottom:0;border-left:2px dashed #fff;mix-blend-mode:difference}
+.box{position:absolute;border:2px solid #fffc;cursor:move;touch-action:none}.box b{position:absolute;left:4px;top:4px;background:var(--c);color:#fff;min-width:26px;line-height:26px;border-radius:8px;font-size:15px}
+.box i{display:none;position:absolute;right:-20px;bottom:-20px;width:40px;height:40px;cursor:nwse-resize}.box i::after{content:"";position:absolute;inset:9px;border-radius:50%;background:var(--accent);border:3px solid #fff}
+.box.sel{border-color:var(--accent);box-shadow:0 0 0 2px #fff;z-index:2}.box.sel i{display:block}
+.edTools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:900px}.edTools button,.edTools select{min-height:44px;padding:0 14px;font-size:15px;width:auto}.edTools .stepper button{width:44px;padding:0;font-size:22px}
+.edNums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%;max-width:520px}.edNums label{font-size:13px;gap:2px}.edNums input{min-height:44px;font-size:16px;text-align:center;padding:4px}
+@media(orientation:landscape) and (max-height:560px){#editor .edNums{display:none}}
 @media print{
  html,body{background:#fff;height:auto}
  #app,#toast,dialog{display:none!important}

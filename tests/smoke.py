@@ -14,14 +14,14 @@ with sync_playwright() as p:
     shot=lambda n: out and g.screenshot(path=str(out/f'{n}.png'))
     g.goto(url); g.wait_for_selector('#go'); g.click('#openSetup')
     g.fill('[name=title]','Formatura da Ação'); g.fill('[name=sub]','26 de dezembro de 2026'); g.fill('[name=pin]','4321'); g.locator('[name=pin]').blur(); g.wait_for_timeout(400); shot('setup')
-    size={'one':(1200,1800),'wide':(1800,1200),'four':(1200,1800),'strip':(1200,1800)}
+    size={'full':(1200,1800),'polaroid':(1800,1200),'strip3':(1200,1800),'strip4':(1200,1800),'story':(1080,1920)}
     for i,(k,wh) in enumerate(size.items()):
         if i: g.click('#openSetup'); g.fill('#dlgInput','4321'); g.click('#dlgYes'); g.wait_for_selector('#setup:not([hidden])')
         g.select_option('[name=layout]',k); g.click('#closeSetup'); g.wait_for_selector('#start:not([hidden])')
         if not i: shot('start')
         g.click('#go'); g.wait_for_timeout(1500)
         if not i: shot('capture')
-        g.wait_for_selector('#review:not([hidden])',timeout=40000); g.wait_for_timeout(300); shot('review-'+k)
+        g.wait_for_selector('#review:not([hidden])',timeout=40000); g.wait_for_timeout(300); shot('review-'+k); assert g.locator('#print').is_visible()==(k!='story')
         assert g.evaluate("[result.naturalWidth,result.naturalHeight]")==list(wh),k
         if not i:
             g.click('#more'); g.click('#print'); g.wait_for_function('window.prints===1'); assert g.locator('#sheet img').count()==2
@@ -31,9 +31,26 @@ with sync_playwright() as p:
     # senha errada não entra
     g.click('#openSetup'); g.fill('#dlgInput','0000'); g.click('#dlgYes'); g.wait_for_timeout(300); assert g.locator('#start').is_visible()
     # moldura transparente
-    g.click('#openSetup'); g.fill('#dlgInput','4321'); g.click('#dlgYes'); g.wait_for_selector('#setup:not([hidden])'); g.select_option('[name=layout]','one')
+    g.click('#openSetup'); g.fill('#dlgInput','4321'); g.click('#dlgYes'); g.wait_for_selector('#setup:not([hidden])'); g.select_option('[name=layout]','full')
     m=Image.new('RGBA',(1200,1800),(0,0,0,0)); m.paste((0,120,80,255),(0,1500,1200,1800)); f=io.BytesIO(); m.save(f,'PNG')
-    g.set_input_files('#frameFile',{'name':'m.png','mimeType':'image/png','buffer':f.getvalue()}); g.wait_for_timeout(500); assert g.inner_text('#total')=='4'
+    g.set_input_files('#frameFile',{'name':'m.png','mimeType':'image/png','buffer':f.getvalue()}); g.wait_for_timeout(500); assert g.inner_text('#total')=='5'
+    # editor: arrastar, redimensionar, duplicar, numerar, desfazer, repetir metade
+    g.select_option('[name=layout]','polaroid'); g.wait_for_timeout(300); g.click('#openEditor'); g.wait_for_selector('.box.sel'); shot('editor')
+    val=lambda k:int(g.input_value('#ed_'+k)); bb=g.locator('.box').first.bounding_box(); x0,y0,w0=val('x'),val('y'),val('w')
+    g.mouse.move(bb['x']+80,bb['y']+80); g.mouse.down(); g.mouse.move(bb['x']+90,bb['y']+140,steps=5); g.mouse.up(); assert val('y')>y0+50,(y0,val('y'))
+    h=g.locator('.box.sel i').bounding_box(); g.mouse.move(h['x']+20,h['y']+20); g.mouse.down(); g.mouse.move(h['x']-60,h['y']-60,steps=5); g.mouse.up(); assert val('w')<w0-80
+    g.click('#edUndo'); g.click('#edUndo'); assert (val('x'),val('y'),val('w'))==(x0,y0,w0)
+    g.click('#edMirror'); assert g.locator('.box').count()==2 and '1 pose ' in g.inner_text('#edInfo')
+    g.click('#edDup'); g.click('#edPoseMore'); assert '2 poses' in g.inner_text('#edInfo') and g.locator('.box').count()==3
+    g.click('#edDel'); g.fill('#ed_w','600'); g.locator('#ed_w').blur(); g.click('#edMirror'); g.click('#edDone'); g.wait_for_selector('#setup:not([hidden])')
+    g.click('#openEditor'); g.wait_for_selector('.box.sel'); assert val('w')==600; g.click('#edDone')
+    # pose repetida: as duas metades saem idênticas; intervalo entre poses é respeitado
+    g.select_option('[name=layout]','strip3'); g.fill('[name=seconds]','1'); g.fill('[name=gap]','2'); g.locator('[name=gap]').blur(); g.wait_for_timeout(300); g.click('#closeSetup')
+    g.evaluate("()=>{window.T=[];new MutationObserver(()=>T.push([shotInfo.textContent,performance.now()])).observe(shotInfo,{childList:true})}")
+    g.click('#go'); g.wait_for_selector('#review:not([hidden])',timeout=20000); g.wait_for_timeout(300)
+    T=dict(g.evaluate('T')); gap=T['Foto 3 de 3']-T['Foto 2 de 3']; assert 1900<gap<2400,gap
+    d=g.evaluate("()=>{const c=document.createElement('canvas');c.width=1200;c.height=1800;const x=c.getContext('2d');x.drawImage(result,0,0);const a=x.getImageData(60,80,480,1300).data,b=x.getImageData(660,80,480,1300).data;let m=0;for(let i=0;i<a.length;i++)m=Math.max(m,Math.abs(a[i]-b[i]));return m}"); assert d<60,d
+    g.click('#done'); g.click('#openSetup'); g.fill('#dlgInput','4321'); g.click('#dlgYes'); g.wait_for_selector('#setup:not([hidden])'); g.select_option('[name=layout]','full'); g.wait_for_timeout(300)
     g.click('#closeSetup'); g.wait_for_function('navigator.serviceWorker.controller'); 
     # sem internet: recarrega, mantém configuração e moldura, fotografa
     srv.shutdown(); srv.server_close(); g.reload(); g.wait_for_selector('#go'); assert g.inner_text('#startTitle')=='Formatura da Ação'
@@ -42,5 +59,6 @@ with sync_playwright() as p:
     # cancelar no meio
     g.click('#again'); g.wait_for_timeout(1200); g.click('#cancel'); g.wait_for_timeout(4500); assert g.locator('#start').is_visible()
     # celular pequeno
+    g.set_viewport_size({'width':390,'height':760}); g.click('#openSetup'); g.fill('#dlgInput','4321'); g.click('#dlgYes'); g.wait_for_selector('#setup:not([hidden])'); g.select_option('[name=layout]','strip4'); g.wait_for_timeout(300); g.click('#openEditor'); g.wait_for_timeout(400); shot('phone-editor'); g.click('#edDone'); g.select_option('[name=layout]','full'); g.wait_for_timeout(300); g.click('#closeSetup')
     g.set_viewport_size({'width':375,'height':667}); shot('phone-start'); g.click('#go'); g.wait_for_selector('#review:not([hidden])',timeout=20000); g.wait_for_timeout(300); shot('phone-review')
     assert not errs,errs; print('OK'); b.close()
